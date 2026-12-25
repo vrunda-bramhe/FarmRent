@@ -159,3 +159,4 @@ Page → `services/api.js` (Axios) → Controller → `AppDbContext` → Postgre
 | relation "Users" does not exist | Run step 3 |
 | Cannot reach the server (in browser) | Start the backend (step 4) |
 | Port 5173 is already in use | Close the other frontend terminal |
+"# FarmRent" 
