@@ -1,26 +1,26 @@
 import { useEffect, useState } from 'react'
 import { getFarmerBookings, cancelBooking, getErrorMessage } from '../services/api.js'
 
-function MyBookings({ currentUser }) {
+function MyBookings() {
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   function loadBookings() {
-    getFarmerBookings(currentUser.id)
+    getFarmerBookings()
       .then((res) => setBookings(res.data))
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setLoading(false))
   }
 
-  useEffect(loadBookings, [currentUser.id])
+  useEffect(loadBookings, [])
 
   async function handleCancel(id) {
     if (!window.confirm('Cancel this booking?')) return
 
     setError('')
     try {
-      await cancelBooking(id, currentUser.id)
+      await cancelBooking(id)
     } catch (err) {
       setError(getErrorMessage(err))
     }

@@ -1,38 +1,47 @@
 import { NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext.jsx'
 
-function Navbar({ users, currentUser, onChangeUser }) {
+function Navbar() {
+  const { user, logout } = useAuth()
   const navigate = useNavigate()
 
-  function handleChange(e) {
-    onChangeUser(Number(e.target.value))
-    navigate('/')
+  function handleLogout() {
+    logout()
+    navigate('/login')
   }
 
   return (
     <nav className="navbar">
-      <span className="logo">FarmRent</span>
+      <NavLink to="/" className="logo">FarmRent</NavLink>
 
       <div className="nav-links">
         <NavLink to="/" end>Equipment</NavLink>
-        {currentUser.role === 'Owner' ? (
+        {user?.role === 'Owner' && (
           <>
             <NavLink to="/equipment/new">Add Equipment</NavLink>
             <NavLink to="/my-listings">My Listings</NavLink>
             <NavLink to="/requests">Received Requests</NavLink>
           </>
-        ) : (
+        )}
+        {user?.role === 'Farmer' && (
           <NavLink to="/my-bookings">My Bookings</NavLink>
         )}
       </div>
 
-      <label className="user-select">
-        Demo user
-        <select value={currentUser.id} onChange={handleChange}>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>{u.name} ({u.role})</option>
-          ))}
-        </select>
-      </label>
+      {user ? (
+        <div className="user-info">
+          <span className="user-name">{user.name}</span>
+          <span className="role-badge">{user.role}</span>
+          <button type="button" className="secondary nav-logout" onClick={handleLogout}>
+            Logout
+          </button>
+        </div>
+      ) : (
+        <div className="auth-links">
+          <NavLink to="/login">Login</NavLink>
+          <NavLink to="/register" className="button nav-register">Register</NavLink>
+        </div>
+      )}
     </nav>
   )
 }

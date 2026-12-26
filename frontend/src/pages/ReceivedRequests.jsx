@@ -1,25 +1,25 @@
 import { useEffect, useState } from 'react'
 import { getOwnerBookings, acceptBooking, rejectBooking, getErrorMessage } from '../services/api.js'
 
-function ReceivedRequests({ currentUser }) {
+function ReceivedRequests() {
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   function loadBookings() {
-    getOwnerBookings(currentUser.id)
+    getOwnerBookings()
       .then((res) => setBookings(res.data))
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setLoading(false))
   }
 
-  useEffect(loadBookings, [currentUser.id])
+  useEffect(loadBookings, [])
 
   // action is either acceptBooking or rejectBooking
   async function handleAction(action, id) {
     setError('')
     try {
-      await action(id, currentUser.id)
+      await action(id)
     } catch (err) {
       setError(getErrorMessage(err))
     }

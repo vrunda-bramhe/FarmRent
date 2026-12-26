@@ -1,74 +1,72 @@
 # FarmRent – Agricultural Equipment Rental System (Maharashtra)
 
-React + Vite frontend, ASP.NET Core 10 Web API, Entity Framework Core, PostgreSQL.
+React + Vite frontend, ASP.NET Core 10 Web API, JWT Authentication, Entity Framework Core, PostgreSQL.
 
 ## 0. Install these first
 
 - .NET 10 SDK
-- Node.js 22.12 or newer
-- PostgreSQL with pgAdmin
+- Node.js 22.12 or newer (or 18+)
+- PostgreSQL (local or Neon PostgreSQL)
 
-Check with `dotnet --version` and `node -v`.
+## 1. Configure secrets (no hardcoded credentials or JWT keys)
 
-## 1. Create the database (pgAdmin)
-
-1. Open pgAdmin and connect to your server.
-2. Right-click **Databases** > **Create** > **Database**.
-3. Name it (for example `farmrent`) and click **Save**.
-
-Do not create tables yourself. Migrations do that.
-
-## 2. Set the connection string
-
-Your password is stored in .NET "user secrets", outside the project folder.
+Inside `backend`:
 
 ```bash
 cd backend
 dotnet restore
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=YOUR_DB;Username=YOUR_USER;Password=YOUR_PASSWORD"
+dotnet user-secrets set "Jwt:Key" "REPLACE_WITH_A_STRONG_RANDOM_SECRET_AT_LEAST_32_CHARS"
+dotnet user-secrets set "SeedData:DemoPassword" "REPLACE_WITH_DEMO_USER_PASSWORD"
 ```
 
-Replace `YOUR_DB`, `YOUR_USER` and `YOUR_PASSWORD`.
+### Environment variables for Render (Production)
 
-## 3. Create the tables (EF Core migrations)
+- `ConnectionStrings__DefaultConnection`: Your Neon PostgreSQL connection string
+- `Jwt__Key`: Strong random secret (at least 32 characters)
+- `Jwt__Issuer`: `FarmRent.Api` (optional default)
+- `Jwt__Audience`: `FarmRent.Frontend` (optional default)
+- `Jwt__ExpiryMinutes`: `1440` (optional default, 24 hours)
+- `SeedData__DemoPassword`: Password used to seed/initialize missing password hashes for the 4 demo users
+- `FrontendUrl`: Your Netlify frontend URL (e.g. `https://your-site.netlify.app`)
 
-Run once, inside `backend`:
+### Environment variables for Netlify (Frontend)
+
+- `VITE_API_URL`: Your Render backend API URL ending with `/api` (e.g. `https://your-api.onrender.com/api`)
+
+`frontend/public/_redirects` is included so React Router routes (`/login`, `/register`, `/my-bookings`, etc.) work on direct refresh.
+
+## 2. Apply EF Core migrations (safe, preserves existing records)
+
+Inside `backend`:
 
 ```bash
 dotnet tool install --global dotnet-ef --version "10.*"
-dotnet ef migrations add InitialCreate
 dotnet ef database update
 ```
 
-- If `dotnet ef` is "not found", close and reopen the terminal.
-- If the tool is already installed, use `dotnet tool update` instead of `install`.
-- The second command creates a `Migrations` folder. Keep it; it is your database schema.
-- If you change a model later: `dotnet ef migrations add SomeName`, then `dotnet ef database update`.
+This applies `20261226140000_AddUserPasswordHash`, which adds the `PasswordHash` column to `Users` with a safe empty default without dropping or recreating any table.
 
-## 4. Run the backend
+## 3. Run the backend
 
 ```bash
 cd backend
 dotnet run --launch-profile http
 ```
 
-- API: http://localhost:5080
-- Swagger: http://localhost:5080/swagger
+- API: `http://localhost:5080`
+- Swagger: `http://localhost:5080/swagger`
 
-On first run, demo data is added automatically:
+On startup, if the database is empty (and `SeedData:DemoPassword` is set), the 4 demo users and 4 equipment listings are seeded. On an existing database where those 4 demo users have empty `PasswordHash` values, their hashes are populated safely using `SeedData:DemoPassword` without modifying equipment or booking records:
 
-| Id | Name | Role |
-|----|------|------|
-| 1 | Ramesh Patil | Owner |
-| 2 | Sunita Deshmukh | Owner |
-| 3 | Ganesh Jadhav | Farmer |
-| 4 | Kavita Shinde | Farmer |
+| Id | Name | Email | Role |
+|----|------|-------|------|
+| 1 | Ramesh Patil | `ramesh@example.com` | Owner |
+| 2 | Sunita Deshmukh | `sunita@example.com` | Owner |
+| 3 | Ganesh Jadhav | `ganesh@example.com` | Farmer |
+| 4 | Kavita Shinde | `kavita@example.com` | Farmer |
 
-It also adds 4 sample equipment listings. No manual inserts are needed.
-
-## 5. Run the frontend
-
-Open a second terminal:
+## 4. Run the frontend
 
 ```bash
 cd frontend
@@ -76,87 +74,26 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Use the **Demo user** list (top right) to switch between Owner and Farmer.
+Open `http://localhost:5173`.
 
-## 6. Test with Swagger
+## 5. API Endpoints
 
-Open http://localhost:5080/swagger, pick an endpoint, click **Try it out**, then **Execute**.
-
-| Method | Endpoint | Purpose |
-|--------|----------|---------|
-| GET | /api/users | Demo users |
-| GET | /api/equipment?ownerId= | All equipment, or one owner's |
-| GET | /api/equipment/{id} | One equipment |
-| POST | /api/equipment | Add |
-| PUT | /api/equipment/{id} | Edit |
-| DELETE | /api/equipment/{id}?ownerId= | Delete |
-| POST | /api/bookings | New booking request |
-| GET | /api/bookings/farmer/{farmerId} | Farmer's bookings |
-| GET | /api/bookings/owner/{ownerId} | Owner's received requests |
-| PUT | /api/bookings/{id}/accept?ownerId= | Accept |
-| PUT | /api/bookings/{id}/reject?ownerId= | Reject |
-| PUT | /api/bookings/{id}/cancel?farmerId= | Cancel |
-
-Body for `POST /api/equipment`:
-
-```json
-{ "equipmentName": "Seed Drill", "category": "Seeder", "description": "Nine row drill",
-  "rentPerDay": 900, "district": "Latur", "ownerId": 1 }
-```
-
-Body for `POST /api/bookings` (use future dates):
-
-```json
-{ "equipmentId": 1, "farmerId": 3, "startDate": "2027-01-10", "endDate": "2027-01-12" }
-```
-
-## 7. Feature testing checklist
-
-Equipment (as Ramesh)
-- [ ] Add equipment; it appears in My Listings
-- [ ] Edit its price; the new price shows
-- [ ] Delete it; it disappears
-- [ ] Refresh the page; data is still correct
-
-Search and filters
-- [ ] Search by name
-- [ ] Filter by category, district, minimum and maximum price
-- [ ] Use several filters together, then Clear
-
-Bookings
-- [ ] As Ganesh, book the tractor; status is Pending; amount = days × rent (both end days counted)
-- [ ] As Kavita, request overlapping dates (allowed while nothing is accepted)
-- [ ] As Ramesh, accept Ganesh's request
-- [ ] Accepting Kavita's request now shows an overlap error; reject it
-- [ ] Booking the accepted dates again is blocked
-- [ ] Deleting the tractor is blocked while it has an active booking
-- [ ] As Ganesh, My Bookings shows Accepted; Cancel works
-
-Database
-- [ ] In pgAdmin: your database > Schemas > public > Tables shows `Users`, `Equipment`, `Bookings`
-
-## 8. Project structure and flow
-
-```
-backend/   Models (tables), Data (DbContext, demo data), Controllers (API)
-frontend/  src/pages, src/components, src/services (Axios calls)
-```
-
-Page → `services/api.js` (Axios) → Controller → `AppDbContext` → PostgreSQL
-
-## 9. Say this in your review (limitations)
-
-- There is no login. The demo dropdown only picks a user, so the ownership checks are **not real security**: anyone can send another user's Id. No passwords are stored.
-- Two accepts sent at exactly the same moment could both pass the overlap check.
-- Images are web links, not uploads.
-
-## Common errors
-
-| Message | Fix |
-|---------|-----|
-| Connection string is missing | Redo step 2 |
-| password authentication failed | Wrong username or password in step 2 |
-| relation "Users" does not exist | Run step 3 |
-| Cannot reach the server (in browser) | Start the backend (step 4) |
-| Port 5173 is already in use | Close the other frontend terminal |
-"# FarmRent" 
+| Method | Endpoint | Access | Purpose |
+|--------|----------|--------|---------|
+| POST | `/api/auth/register` | Public | Register Owner/Farmer account and receive JWT |
+| POST | `/api/auth/login` | Public | Authenticate and receive JWT |
+| GET | `/api/auth/me` | `[Authorize]` | Get currently logged-in user profile |
+| GET | `/api/users/me` | `[Authorize]` | Get currently logged-in user profile |
+| GET | `/api/users` | `[Authorize]` | List users (without password hashes) |
+| GET | `/api/equipment` | Public | Browse all equipment |
+| GET | `/api/equipment/{id}` | Public | View equipment details |
+| GET | `/api/equipment/mine` | `Owner` | List logged-in owner's equipment |
+| POST | `/api/equipment` | `Owner` | Create equipment (owner taken from JWT) |
+| PUT | `/api/equipment/{id}` | `Owner` | Update own equipment |
+| DELETE | `/api/equipment/{id}` | `Owner` | Delete own equipment (if no active bookings) |
+| GET | `/api/bookings/farmer` | `Farmer` | List logged-in farmer's bookings |
+| GET | `/api/bookings/owner` | `Owner` | List booking requests received by logged-in owner |
+| POST | `/api/bookings` | `Farmer` | Create booking request (farmer taken from JWT) |
+| PUT | `/api/bookings/{id}/accept` | `Owner` | Accept pending request for own equipment |
+| PUT | `/api/bookings/{id}/reject` | `Owner` | Reject pending request for own equipment |
+| PUT | `/api/bookings/{id}/cancel` | `Farmer` | Cancel own booking |

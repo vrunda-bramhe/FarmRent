@@ -1,66 +1,114 @@
-import { useEffect, useState } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
-import Navbar from './components/Navbar.jsx'
-import EquipmentList from './pages/EquipmentList.jsx'
-import EquipmentDetails from './pages/EquipmentDetails.jsx'
-import AddEquipment from './pages/AddEquipment.jsx'
-import EditEquipment from './pages/EditEquipment.jsx'
-import MyListings from './pages/MyListings.jsx'
-import MyBookings from './pages/MyBookings.jsx'
-import ReceivedRequests from './pages/ReceivedRequests.jsx'
-import { getUsers, getErrorMessage } from './services/api.js'
+import { Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
+import Navbar from "./components/Navbar.jsx";
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import EquipmentList from "./pages/EquipmentList.jsx";
+import EquipmentDetails from "./pages/EquipmentDetails.jsx";
+import AddEquipment from "./pages/AddEquipment.jsx";
+import EditEquipment from "./pages/EditEquipment.jsx";
+import MyListings from "./pages/MyListings.jsx";
+import MyBookings from "./pages/MyBookings.jsx";
+import ReceivedRequests from "./pages/ReceivedRequests.jsx";
+import Login from "./pages/Login.jsx";
+import Register from "./pages/Register.jsx";
 
-function App() {
-  const [users, setUsers] = useState([])
-  // sessionStorage only remembers WHICH demo user is selected in this tab.
-  // All real data is stored in PostgreSQL.
-  const [userId, setUserId] = useState(Number(sessionStorage.getItem('userId')))
-  const [error, setError] = useState('')
+function AppRoutes() {
+  const { loading } = useAuth();
 
-  useEffect(() => {
-    getUsers()
-      .then((res) => setUsers(res.data))
-      .catch((err) => setError(getErrorMessage(err)))
-  }, [])
-
-  function changeUser(id) {
-    sessionStorage.setItem('userId', id)
-    setUserId(id)
+  if (loading) {
+    return <p className="container">Loading...</p>;
   }
-
-  if (error) return <p className="container error">{error}</p>
-  if (users.length === 0) return <p className="container">Loading...</p>
-
-  const currentUser = users.find((u) => u.id === userId) || users[0]
-  const isOwner = currentUser.role === 'Owner'
 
   return (
     <>
-      <Navbar users={users} currentUser={currentUser} onChangeUser={changeUser} />
+      <Navbar />
 
-      {/* key: reload the page content when the demo user changes */}
-      <main className="container" key={currentUser.id}>
+      <main className="container">
         <Routes>
-          <Route path="/" element={<EquipmentList />} />
-          <Route path="/equipment/:id" element={<EquipmentDetails currentUser={currentUser} />} />
+          {/* Public routes */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
 
-          {isOwner ? (
-            <>
-              <Route path="/equipment/new" element={<AddEquipment currentUser={currentUser} />} />
-              <Route path="/equipment/:id/edit" element={<EditEquipment currentUser={currentUser} />} />
-              <Route path="/my-listings" element={<MyListings currentUser={currentUser} />} />
-              <Route path="/requests" element={<ReceivedRequests currentUser={currentUser} />} />
-            </>
-          ) : (
-            <Route path="/my-bookings" element={<MyBookings currentUser={currentUser} />} />
-          )}
+          {/* Login required */}
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <EquipmentList />
+              </ProtectedRoute>
+            }
+          />
 
-          {/* Any other address goes back to the listing page */}
+          <Route
+            path="/equipment/:id"
+            element={
+              <ProtectedRoute>
+                <EquipmentDetails />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Owner-only routes */}
+          <Route
+            path="/equipment/new"
+            element={
+              <ProtectedRoute roles={["Owner"]}>
+                <AddEquipment />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/equipment/:id/edit"
+            element={
+              <ProtectedRoute roles={["Owner"]}>
+                <EditEquipment />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/my-listings"
+            element={
+              <ProtectedRoute roles={["Owner"]}>
+                <MyListings />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/requests"
+            element={
+              <ProtectedRoute roles={["Owner"]}>
+                <ReceivedRequests />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Farmer-only routes */}
+          <Route
+            path="/my-bookings"
+            element={
+              <ProtectedRoute roles={["Farmer"]}>
+                <MyBookings />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Unknown routes */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
     </>
-  )
+  );
 }
 
-export default App
+function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  );
+}
+
+export default App;

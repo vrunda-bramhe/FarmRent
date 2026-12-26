@@ -3,13 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import EquipmentForm from '../components/EquipmentForm.jsx'
 import { addEquipment, getErrorMessage } from '../services/api.js'
 
-function AddEquipment({ currentUser }) {
+function AddEquipment() {
   const [error, setError] = useState('')
   const navigate = useNavigate()
 
   async function handleAdd(data) {
     try {
-      await addEquipment({ ...data, ownerId: currentUser.id })
+      await addEquipment(data)
       navigate('/my-listings')
     } catch (err) {
       setError(getErrorMessage(err))

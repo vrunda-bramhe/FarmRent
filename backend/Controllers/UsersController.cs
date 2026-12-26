@@ -1,11 +1,15 @@
+
+using System.Security.Claims;
 using FarmRent.Api.Data;
+using FarmRent.Api.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace FarmRent.Api.Controllers;
 
 [ApiController]
 [Route("api/users")]
+[Authorize]
 public class UsersController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -15,11 +19,30 @@ public class UsersController : ControllerBase
         _db = db;
     }
 
-    // GET api/users  (used by the demo user dropdown)
-    [HttpGet]
-    public async Task<IActionResult> GetAll()
+    // GET api/users/me -> currently logged-in user from JWT claims
+    [HttpGet("me")]
+    public async Task<IActionResult> GetCurrentUser()
     {
-        var users = await _db.Users.OrderBy(u => u.Id).ToListAsync();
-        return Ok(users);
+        var userId = GetCurrentUserId();
+
+        if (userId == null)
+        {
+            return Unauthorized(new { message = "Invalid authentication token." });
+        }
+
+        var user = await _db.Users.FindAsync(userId.Value);
+
+        if (user == null)
+        {
+            return NotFound(new { message = "User not found." });
+        }
+
+        return Ok(UserDto.FromUser(user));
+    }
+
+    private int? GetCurrentUserId()
+    {
+        var value = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(value, out var id) ? id : null;
     }
 }

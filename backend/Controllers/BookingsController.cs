@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using FarmRent.Api.Data;
 using FarmRent.Api.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,6 +9,7 @@ namespace FarmRent.Api.Controllers;
 
 [ApiController]
 [Route("api/bookings")]
+[Authorize]
 public class BookingsController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -16,47 +19,106 @@ public class BookingsController : ControllerBase
         _db = db;
     }
 
-    // GET api/bookings/farmer/3  -> requests sent by a farmer
+    // GET api/bookings/farmer -> requests sent by the currently logged-in farmer
+    [Authorize(Roles = "Farmer")]
+    [HttpGet("farmer")]
+    public async Task<IActionResult> GetMyBookings()
+    {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == null)
+        {
+            return Unauthorized(new { message = "Invalid authentication token." });
+        }
+
+        var bookings = await _db.Bookings
+            .Include(b => b.Equipment)
+            .Where(b => b.FarmerId == currentUserId.Value)
+            .OrderByDescending(b => b.Id)
+            .ToListAsync();
+
+        return Ok(bookings);
+    }
+
+    // GET api/bookings/farmer/3 -> kept for compatibility, strictly checks JWT claim
+    [Authorize(Roles = "Farmer")]
     [HttpGet("farmer/{farmerId}")]
     public async Task<IActionResult> GetForFarmer(int farmerId)
     {
-        var bookings = await _db.Bookings
-            .Include(b => b.Equipment)
-            .Where(b => b.FarmerId == farmerId)
-            .OrderByDescending(b => b.Id)
-            .ToListAsync();
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == null)
+        {
+            return Unauthorized(new { message = "Invalid authentication token." });
+        }
 
-        return Ok(bookings);
+        if (farmerId != currentUserId.Value)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You can only view your own bookings." });
+        }
+
+        return await GetMyBookings();
     }
 
-    // GET api/bookings/owner/1  -> requests received by an owner
-    [HttpGet("owner/{ownerId}")]
-    public async Task<IActionResult> GetForOwner(int ownerId)
+    // GET api/bookings/owner -> requests received by the currently logged-in owner
+    [Authorize(Roles = "Owner")]
+    [HttpGet("owner")]
+    public async Task<IActionResult> GetReceivedRequests()
     {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == null)
+        {
+            return Unauthorized(new { message = "Invalid authentication token." });
+        }
+
         var bookings = await _db.Bookings
             .Include(b => b.Equipment)
             .Include(b => b.Farmer)
-            .Where(b => b.Equipment!.OwnerId == ownerId)
+            .Where(b => b.Equipment!.OwnerId == currentUserId.Value)
             .OrderByDescending(b => b.Id)
             .ToListAsync();
 
         return Ok(bookings);
     }
 
+    // GET api/bookings/owner/1 -> kept for compatibility, strictly checks JWT claim
+    [Authorize(Roles = "Owner")]
+    [HttpGet("owner/{ownerId}")]
+    public async Task<IActionResult> GetForOwner(int ownerId)
+    {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == null)
+        {
+            return Unauthorized(new { message = "Invalid authentication token." });
+        }
+
+        if (ownerId != currentUserId.Value)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You can only view requests for your own equipment." });
+        }
+
+        return await GetReceivedRequests();
+    }
+
     // POST api/bookings
+    [Authorize(Roles = "Farmer")]
     [HttpPost]
     public async Task<IActionResult> Create(BookingRequest request)
     {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == null)
+        {
+            return Unauthorized(new { message = "Invalid authentication token." });
+        }
+
         var equipment = await _db.Equipment.FindAsync(request.EquipmentId);
         if (equipment == null)
         {
             return NotFound(new { message = "Equipment not found." });
         }
 
-        var farmer = await _db.Users.FindAsync(request.FarmerId);
+        var farmer = await _db.Users.FindAsync(currentUserId.Value);
         if (farmer == null || farmer.Role != "Farmer")
         {
-            return BadRequest(new { message = "Only a farmer can book equipment." });
+            return Forbid();
         }
 
         var today = DateOnly.FromDateTime(DateTime.Today);
@@ -81,7 +143,7 @@ public class BookingsController : ControllerBase
         var booking = new Booking
         {
             EquipmentId = request.EquipmentId,
-            FarmerId = request.FarmerId,
+            FarmerId = currentUserId.Value,
             StartDate = request.StartDate,
             EndDate = request.EndDate,
             TotalAmount = days * equipment.RentPerDay,
@@ -94,10 +156,17 @@ public class BookingsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, booking);
     }
 
-    // PUT api/bookings/7/accept?ownerId=1
+    // PUT api/bookings/7/accept
+    [Authorize(Roles = "Owner")]
     [HttpPut("{id}/accept")]
-    public async Task<IActionResult> Accept(int id, int ownerId)
+    public async Task<IActionResult> Accept(int id)
     {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == null)
+        {
+            return Unauthorized(new { message = "Invalid authentication token." });
+        }
+
         var booking = await _db.Bookings.Include(b => b.Equipment).FirstOrDefaultAsync(b => b.Id == id);
 
         if (booking == null)
@@ -105,9 +174,14 @@ public class BookingsController : ControllerBase
             return NotFound(new { message = "Booking not found." });
         }
 
-        if (booking.Equipment!.OwnerId != ownerId || booking.Status != BookingStatus.Pending)
+        if (booking.Equipment!.OwnerId != currentUserId.Value)
         {
-            return BadRequest(new { message = "Only your own pending requests can be accepted." });
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You can only accept requests for your own equipment." });
+        }
+
+        if (booking.Status != BookingStatus.Pending)
+        {
+            return BadRequest(new { message = "Only pending requests can be accepted." });
         }
 
         if (booking.StartDate < DateOnly.FromDateTime(DateTime.Today))
@@ -127,10 +201,17 @@ public class BookingsController : ControllerBase
         return Ok(booking);
     }
 
-    // PUT api/bookings/7/reject?ownerId=1
+    // PUT api/bookings/7/reject
+    [Authorize(Roles = "Owner")]
     [HttpPut("{id}/reject")]
-    public async Task<IActionResult> Reject(int id, int ownerId)
+    public async Task<IActionResult> Reject(int id)
     {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == null)
+        {
+            return Unauthorized(new { message = "Invalid authentication token." });
+        }
+
         var booking = await _db.Bookings.Include(b => b.Equipment).FirstOrDefaultAsync(b => b.Id == id);
 
         if (booking == null)
@@ -138,9 +219,14 @@ public class BookingsController : ControllerBase
             return NotFound(new { message = "Booking not found." });
         }
 
-        if (booking.Equipment!.OwnerId != ownerId || booking.Status != BookingStatus.Pending)
+        if (booking.Equipment!.OwnerId != currentUserId.Value)
         {
-            return BadRequest(new { message = "Only your own pending requests can be rejected." });
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You can only reject requests for your own equipment." });
+        }
+
+        if (booking.Status != BookingStatus.Pending)
+        {
+            return BadRequest(new { message = "Only pending requests can be rejected." });
         }
 
         booking.Status = BookingStatus.Rejected;
@@ -149,10 +235,17 @@ public class BookingsController : ControllerBase
         return Ok(booking);
     }
 
-    // PUT api/bookings/7/cancel?farmerId=3
+    // PUT api/bookings/7/cancel
+    [Authorize(Roles = "Farmer")]
     [HttpPut("{id}/cancel")]
-    public async Task<IActionResult> Cancel(int id, int farmerId)
+    public async Task<IActionResult> Cancel(int id)
     {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == null)
+        {
+            return Unauthorized(new { message = "Invalid authentication token." });
+        }
+
         var booking = await _db.Bookings.FindAsync(id);
 
         if (booking == null)
@@ -160,8 +253,13 @@ public class BookingsController : ControllerBase
             return NotFound(new { message = "Booking not found." });
         }
 
+        if (booking.FarmerId != currentUserId.Value)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You can only cancel your own bookings." });
+        }
+
         bool canCancel = booking.Status == BookingStatus.Pending || booking.Status == BookingStatus.Accepted;
-        if (booking.FarmerId != farmerId || !canCancel)
+        if (!canCancel)
         {
             return BadRequest(new { message = "This booking cannot be cancelled." });
         }
@@ -180,5 +278,11 @@ public class BookingsController : ControllerBase
             b.Status == BookingStatus.Accepted &&
             b.StartDate <= end &&
             start <= b.EndDate);
+    }
+
+    private int? GetCurrentUserId()
+    {
+        var value = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(value, out var id) ? id : null;
     }
 }

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import BookingForm from '../components/BookingForm.jsx'
+import { useAuth } from '../context/AuthContext.jsx'
 import { getEquipmentById, getErrorMessage } from '../services/api.js'
 import { showPlaceholder } from '../services/constants.js'
 
-function EquipmentDetails({ currentUser }) {
+function EquipmentDetails() {
+  const { user } = useAuth()
   const { id } = useParams()
   const [item, setItem] = useState(null)
   const [error, setError] = useState('')
@@ -33,10 +35,19 @@ function EquipmentDetails({ currentUser }) {
       </div>
 
       <div className="panel">
-        {currentUser.role === 'Farmer' ? (
-          <BookingForm equipment={item} farmerId={currentUser.id} />
+        {!user ? (
+          <div>
+            <h3>Book this equipment</h3>
+            <p className="muted">Please log in with a Farmer account to send a booking request.</p>
+            <div className="actions">
+              <Link className="button" to="/login">Login</Link>
+              <Link className="button secondary" to="/register">Register</Link>
+            </div>
+          </div>
+        ) : user.role === 'Farmer' ? (
+          <BookingForm equipment={item} />
         ) : (
-          <p>To book this equipment, switch to a Farmer in the "Demo user" list.</p>
+          <p>Only Farmer accounts can book equipment. Log in with a Farmer account to send a booking request.</p>
         )}
       </div>
     </div>

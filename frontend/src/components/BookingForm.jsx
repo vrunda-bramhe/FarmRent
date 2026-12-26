@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { createBooking, getErrorMessage } from '../services/api.js'
 import { getToday } from '../services/constants.js'
 
-function BookingForm({ equipment, farmerId }) {
+function BookingForm({ equipment }) {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [message, setMessage] = useState('')
@@ -24,7 +24,7 @@ function BookingForm({ equipment, farmerId }) {
     setSending(true)
 
     try {
-      await createBooking({ equipmentId: equipment.id, farmerId, startDate, endDate })
+      await createBooking({ equipmentId: equipment.id, startDate, endDate })
       setMessage('Booking request sent. Status: Pending.')
       setStartDate('')
       setEndDate('')

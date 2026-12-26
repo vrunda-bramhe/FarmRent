@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import EquipmentForm from '../components/EquipmentForm.jsx'
+import { useAuth } from '../context/AuthContext.jsx'
 import { getEquipmentById, updateEquipment, getErrorMessage } from '../services/api.js'
 
-function EditEquipment({ currentUser }) {
+function EditEquipment() {
+  const { user } = useAuth()
   const { id } = useParams()
   const navigate = useNavigate()
   const [item, setItem] = useState(null)
@@ -17,14 +19,14 @@ function EditEquipment({ currentUser }) {
 
   async function handleUpdate(data) {
     try {
-      await updateEquipment(id, { ...data, ownerId: currentUser.id })
+      await updateEquipment(id, data)
       navigate('/my-listings')
     } catch (err) {
       setError(getErrorMessage(err))
     }
   }
 
-  if (item && item.ownerId !== currentUser.id) {
+  if (item && user && item.ownerId !== user.id) {
     return <p className="error">You can only edit your own equipment.</p>
   }
 

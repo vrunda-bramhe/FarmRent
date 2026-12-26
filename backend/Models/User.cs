@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace FarmRent.Api.Models;
 
@@ -15,4 +16,9 @@ public class User
     // "Owner" or "Farmer"
     [Required, MaxLength(20)]
     public string Role { get; set; } = "";
+
+    // Securely hashed password (never serialized in API responses)
+    [JsonIgnore]
+    [Required]
+    public string PasswordHash { get; set; } = "";
 }

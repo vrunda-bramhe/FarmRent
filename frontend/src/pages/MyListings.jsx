@@ -1,26 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import EquipmentCard from '../components/EquipmentCard.jsx'
-import { getEquipment, deleteEquipment, getErrorMessage } from '../services/api.js'
+import { getMyEquipment, deleteEquipment, getErrorMessage } from '../services/api.js'
 
-function MyListings({ currentUser }) {
+function MyListings() {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    getEquipment(currentUser.id)
+    getMyEquipment()
       .then((res) => setItems(res.data))
       .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setLoading(false))
-  }, [currentUser.id])
+  }, [])
 
   async function handleDelete(item) {
     if (!window.confirm(`Delete "${item.equipmentName}"?`)) return
 
     setError('')
     try {
-      await deleteEquipment(item.id, currentUser.id)
+      await deleteEquipment(item.id)
       setItems(items.filter((i) => i.id !== item.id))
     } catch (err) {
       setError(getErrorMessage(err))
