@@ -1,72 +1,84 @@
-# FarmRent – Agricultural Equipment Rental System (Maharashtra)
+# FarmRent 🌾
+### Agricultural Equipment Rental System
 
-React + Vite frontend, ASP.NET Core 10 Web API, JWT Authentication, Entity Framework Core, PostgreSQL.
+FarmRent is a web application that connects farmers with agricultural equipment owners. Farmers can browse and book equipment, while owners can manage listings and booking requests.
 
-## 0. Install these first
+## 🚀 Live Demo
 
-- .NET 10 SDK
-- Node.js 22.12 or newer (or 18+)
-- PostgreSQL (local or Neon PostgreSQL)
+[Visit FarmRent](https://farmrent-746z.netlify.app)
 
-## 1. Configure secrets (no hardcoded credentials or JWT keys)
+## 🛠️ Tech Stack
 
-Inside `backend`:
+- **Frontend:** React, Vite, JavaScript
+- **Backend:** ASP.NET Core 10 Web API, C#
+- **Database:** PostgreSQL
+- **ORM:** Entity Framework Core
+- **Authentication:** JWT
+- **API Requests:** Axios
+
+## ✨ Features
+
+- User Registration and Login
+- Owner and Farmer Roles
+- Add, Edit and Delete Equipment
+- Browse Agricultural Equipment
+- Send Booking Requests
+- Accept or Reject Bookings
+- Cancel Bookings
+- JWT Authentication and Role-based Authorization
+
+## 🗄️ Database
+
+FarmRent uses PostgreSQL with three main tables:
+
+1. **Users** – Stores user details and roles.
+2. **Equipment** – Stores equipment listings.
+3. **Bookings** – Stores booking requests.
+
+## 📁 Project Structure
+
+```text
+FarmRent/
+├── backend/
+│   ├── Controllers/
+│   ├── Models/
+│   ├── Data/
+│   ├── Services/
+│   └── Program.cs
+│
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── context/
+│   │   └── services/
+│   └── package.json
+│
+└── README.md
+```
+
+## 💻 Run Locally
+
+**1. Clone the repository**
+
+```bash
+git clone https://github.com/vrunda-bramhe/FarmRent.git
+cd FarmRent
+```
+
+**2. Run Backend**
 
 ```bash
 cd backend
 dotnet restore
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=YOUR_DB;Username=YOUR_USER;Password=YOUR_PASSWORD"
-dotnet user-secrets set "Jwt:Key" "REPLACE_WITH_A_STRONG_RANDOM_SECRET_AT_LEAST_32_CHARS"
-dotnet user-secrets set "SeedData:DemoPassword" "REPLACE_WITH_DEMO_USER_PASSWORD"
-```
-
-### Environment variables for Render (Production)
-
-- `ConnectionStrings__DefaultConnection`: Your Neon PostgreSQL connection string
-- `Jwt__Key`: Strong random secret (at least 32 characters)
-- `Jwt__Issuer`: `FarmRent.Api` (optional default)
-- `Jwt__Audience`: `FarmRent.Frontend` (optional default)
-- `Jwt__ExpiryMinutes`: `1440` (optional default, 24 hours)
-- `SeedData__DemoPassword`: Password used to seed/initialize missing password hashes for the 4 demo users
-- `FrontendUrl`: Your Netlify frontend URL (e.g. `https://your-site.netlify.app`)
-
-### Environment variables for Netlify (Frontend)
-
-- `VITE_API_URL`: Your Render backend API URL ending with `/api` (e.g. `https://your-api.onrender.com/api`)
-
-`frontend/public/_redirects` is included so React Router routes (`/login`, `/register`, `/my-bookings`, etc.) work on direct refresh.
-
-## 2. Apply EF Core migrations (safe, preserves existing records)
-
-Inside `backend`:
-
-```bash
-dotnet tool install --global dotnet-ef --version "10.*"
-dotnet ef database update
-```
-
-This applies `20261226140000_AddUserPasswordHash`, which adds the `PasswordHash` column to `Users` with a safe empty default without dropping or recreating any table.
-
-## 3. Run the backend
-
-```bash
-cd backend
 dotnet run --launch-profile http
 ```
 
-- API: `http://localhost:5080`
-- Swagger: `http://localhost:5080/swagger`
+Configure database connection and JWT secrets using .NET User Secrets before running.
 
-On startup, if the database is empty (and `SeedData:DemoPassword` is set), the 4 demo users and 4 equipment listings are seeded. On an existing database where those 4 demo users have empty `PasswordHash` values, their hashes are populated safely using `SeedData:DemoPassword` without modifying equipment or booking records:
+**3. Run Frontend**
 
-| Id | Name | Email | Role |
-|----|------|-------|------|
-| 1 | Ramesh Patil | `ramesh@example.com` | Owner |
-| 2 | Sunita Deshmukh | `sunita@example.com` | Owner |
-| 3 | Ganesh Jadhav | `ganesh@example.com` | Farmer |
-| 4 | Kavita Shinde | `kavita@example.com` | Farmer |
-
-## 4. Run the frontend
+Open another terminal:
 
 ```bash
 cd frontend
@@ -76,24 +88,12 @@ npm run dev
 
 Open `http://localhost:5173`.
 
-## 5. API Endpoints
+## 🔐 Authentication
 
-| Method | Endpoint | Access | Purpose |
-|--------|----------|--------|---------|
-| POST | `/api/auth/register` | Public | Register Owner/Farmer account and receive JWT |
-| POST | `/api/auth/login` | Public | Authenticate and receive JWT |
-| GET | `/api/auth/me` | `[Authorize]` | Get currently logged-in user profile |
-| GET | `/api/users/me` | `[Authorize]` | Get currently logged-in user profile |
-| GET | `/api/users` | `[Authorize]` | List users (without password hashes) |
-| GET | `/api/equipment` | Public | Browse all equipment |
-| GET | `/api/equipment/{id}` | Public | View equipment details |
-| GET | `/api/equipment/mine` | `Owner` | List logged-in owner's equipment |
-| POST | `/api/equipment` | `Owner` | Create equipment (owner taken from JWT) |
-| PUT | `/api/equipment/{id}` | `Owner` | Update own equipment |
-| DELETE | `/api/equipment/{id}` | `Owner` | Delete own equipment (if no active bookings) |
-| GET | `/api/bookings/farmer` | `Farmer` | List logged-in farmer's bookings |
-| GET | `/api/bookings/owner` | `Owner` | List booking requests received by logged-in owner |
-| POST | `/api/bookings` | `Farmer` | Create booking request (farmer taken from JWT) |
-| PUT | `/api/bookings/{id}/accept` | `Owner` | Accept pending request for own equipment |
-| PUT | `/api/bookings/{id}/reject` | `Owner` | Reject pending request for own equipment |
-| PUT | `/api/bookings/{id}/cancel` | `Farmer` | Cancel own booking |
+FarmRent uses JWT (JSON Web Token) authentication to secure API requests. User roles control access to Owner and Farmer features.
+
+## 👩‍💻 Developer
+
+**Vrunda Bramhe**
+
+[GitHub Repository](https://github.com/vrunda-bramhe/FarmRent)
